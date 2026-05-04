@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>PaySwift Pro | VTPass Integration - Sandbox + Live</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <script src="https://js.paystack.co/v1/inline.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+  
+  <style>
+    * { font-family: 'Inter', sans-serif; }
+    body { background: linear-gradient(135deg, #f5f7fa 0%, #f0f2f5 100%); min-height: 100vh; }
+    
+    .service-card {
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      cursor: pointer;
+      transform: translateY(0);
+    }
+    .service-card:hover, .service-card:active {
+      transform: translateY(-8px);
+      box-shadow: 0 20px 30px -12px rgba(0, 0, 0, 0.15);
+    }
+    
+    .gradient-bg {
+      background: linear-gradient(135deg, #0f2b3d 0%, #1b4a6e 100%);
+    }
+    
+    .tab-active {
+      background: white;
+      color: #1e6f5c;
+      border-bottom: 3px solid #1e6f5c;
+      font-weight: 600;
+    }
+    .tab-inactive {
+      background: transparent;
+      color: #64748b;
+      border-bottom: 3px solid transparent;
+    }
+    
+    .loading-spinner {
+      border: 3px solid #f3f3f3;
+      border-top: 3px solid #1e6f5c;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+    }
+    
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    
+    @media (max-width: 640px) {
+      .service-card { transform: scale(1); }
+      .gradient-bg { border-radius: 1rem; }
+    }
+    
+    html { scroll-behavior: smooth; }
+    
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #e2e8f0;
+      border-radius: 10px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e6f5c;
+      border-radius: 10px;
+    }
+    
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      ring: 2px solid #1e6f5c;
+    }
+
+    .env-badge {
+      transition: all 0.3s ease;
+    }
+    .env-badge:hover {
+      transform: scale(1.05);
+    }
+  </style>
+</head>
+<body>
+
+<div class="max-w-7xl mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-4 md:py-6 lg:py-8">
+  
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 md:gap-4 mb-6 md:mb-8">
+    <div>
+      <h1 class="text-2xl sm:text-3xl md:text-4xl font-extrabold text-slate-800 tracking-tight">
+        Pay<span class="text-[#1e6f5c]">Swift</span>
+        <span id="envBadge" class="inline-flex items-center gap-1 text-xs bg-yellow-100 text-yellow-700 ml-2 px-2 py-1 rounded-full env-badge cursor-pointer">
+          <i class="fas fa-flask"></i> SANDBOX MODE
+        </span>
+      </h1>
+      <p class="text-slate-500 text-xs sm:text-sm mt-1">Real VTU · Instant Airtime · Genuine Scratch Cards</p>
+    </div>
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 px-4 sm:px-5 py-2 sm:py-3 flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
+      <div class="bg-emerald-100 p-2 rounded-full">
+        <i class="fas fa-wallet text-emerald-700 text-base sm:text-lg"></i>
+      </div>
+      <div class="flex-1 sm:flex-none">
+        <p class="text-xs text-slate-400 font-medium">Wallet balance</p>
+        <p class="text-xl sm:text-2xl font-bold text-slate-800">₦<span id="walletBalance">0.00</span></p>
+      </div>
+      <button id="fundWalletBtn" class="bg-[#1e6f5c] hover:bg-[#0e5444] text-white text-xs sm:text-sm font-medium px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl transition-all whitespace-nowrap">
+        <i class="fas fa-plus mr-1"></i> Fund
+      </button>
+    </div>
+  </div>
+
+  <!-- Environment Toggle Banner -->
+  <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 sm:p-4 mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+    <div class="flex items-center gap-2">
+      <i class="fas fa-info-circle text-amber-600"></i>
+      <span class="text-xs sm:text-sm text-amber-800">
+        <strong id="envMessage">Testing in Sandbox mode</strong> - No real charges
+      </span>
+    </div>
+    <button id="toggleEnvBtn" class="bg-white border border-amber-300 text-amber-700 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-amber-50 transition">
+      <i class="fas fa-exchange-alt mr-1"></i> Switch to Live
+    </button>
+  </div>
+
+  <!-- Banner -->
+  <div class="gradient-bg rounded-xl sm:rounded-2xl p-4 sm:p-5 md:p-6 text-white mb-6 md:mb-10 shadow-lg">
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+      <div>
+        <h2 class="text-lg sm:text-xl font-semibold">⚡ Live VTPass Integration</h2>
+        <p class="text-white/80 text-xs sm:text-sm mt-1">Real-time airtime, data, TV, electricity, and result pins</p>
+      </div>
+      <div class="bg-white/20 backdrop-blur-sm rounded-lg sm:rounded-xl px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-medium">
+        <i class="fas fa-bolt mr-1"></i> Instant delivery
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="flex gap-1 sm:gap-2 border-b border-slate-200 mb-5 md:mb-6 overflow-x-auto pb-1 scrollbar-hide" id="tabContainer">
+    <button data-category="all" class="tab-btn whitespace-nowrap px-3 sm:px-5 py-2 text-xs sm:text-sm font-semibold rounded-t-xl transition-all tab-active">✨ All Services</button>
+    <button data-category="airtime" class="tab-btn whitespace-nowrap px-3 sm:px-5 py-2 text-xs sm:text-sm font-medium rounded-t-xl transition-all tab-inactive">📱 Airtime & Data</button>
+    <button data-category="tv" class="tab-btn whitespace-nowrap px-3 sm:px-5 py-2 text-xs sm:text-sm font-medium rounded-t-xl transition-all tab-inactive">📺 TV Subscriptions</button>
+    <button data-category="electricity" class="tab-btn whitespace-nowrap px-3 sm:px-5 py-2 text-xs sm:text-sm font-medium rounded-t-xl transition-all tab-inactive">🔌 Electricity</button>
+    <button data-category="scratch" class="tab-btn whitespace-nowrap px-3 sm:px-5 py-2 text-xs sm:text-sm font-medium rounded-t-xl transition-all tab-inactive">🎫 Result Checkers</button>
+  </div>
+
+  <!-- Services Grid -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 md:gap-5 mb-8 md:mb-12" id="servicesGrid"></div>
+
+  <!-- Recent Transactions -->
+  <div class="bg-white rounded-xl sm:rounded-2xl shadow-sm border border-slate-100 p-4 sm:p-5">
+    <div class="flex justify-between items-center mb-3 sm:mb-4">
+      <h3 class="font-bold text-base sm:text-lg text-slate-800">
+        <i class="far fa-clock mr-2 text-[#1e6f5c]"></i> Recent Activity
+      </h3>
+      <span class="text-xs text-slate-400">Last 5 transactions</span>
+    </div>
+    <div id="recentTransactions" class="space-y-2 sm:space-y-3"></div>
+    <p class="text-center text-xs sm:text-sm text-slate-400 mt-3 sm:mt-4">
+      🔗 Connected to VTPass API - Real transactions
+    </p>
+  </div>
+
+  <!-- Purchase Modal -->
+  <div id="purchaseModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 hidden transition-all duration-200 p-4">
+    <div class="bg-white rounded-xl sm:rounded-2xl w-full max-w-md mx-auto p-4 sm:p-6 shadow-2xl transform transition-all max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h3 id="modalTitle" class="text-lg sm:text-xl font-bold text-slate-800">Purchase</h3>
+        <button id="closeModalBtn" class="text-slate-400 hover:text-slate-600 text-2xl">&times;</button>
+      </div>
+      <div class="py-4 space-y-4">
+        <p id="modalDesc" class="text-slate-600 text-sm">Complete the transaction below</p>
+        
+        <div id="dynamicFields" class="space-y-4"></div>
+        
+        <div class="bg-emerald-50 p-3 rounded-lg sm:rounded-xl">
+          <p class="text-xs text-emerald-800"><i class="fab fa-paystack mr-1"></i> <strong>Secure Payment</strong><br>Pay with Card, Transfer, USSD</p>
+        </div>
+      </div>
+      <div class="flex gap-3 pt-2">
+        <button id="confirmPurchaseBtn" class="flex-1 bg-[#1e6f5c] hover:bg-[#0e5444] text-white font-semibold py-2.5 rounded-lg sm:rounded-xl transition text-sm sm:text-base">Proceed to Payment</button>
+        <button id="cancelModalBtn" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium rounded-lg sm:rounded-xl transition text-sm sm:text-base">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Modal -->
+  <div id="loadingModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 hidden">
+    <div class="bg-white rounded-xl sm:rounded-2xl p-6 sm:p-8 text-center mx-4">
+      <div class="loading-spinner mx-auto mb-4"></div>
+      <p class="text-slate-700 font-medium">Processing transaction...</p>
+      <p class="text-slate-500 text-xs sm:text-sm mt-2">Please wait</p>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toastMsg" class="fixed bottom-4 left-1/2 transform -translate-x-1/2 bg-slate-800 text-white px-4 py-2 rounded-full text-xs sm:text-sm font-medium shadow-xl z-50 opacity-0 pointer-events-none transition-all duration-300 flex items-center gap-2 whitespace-nowrap">
+    <i class="fas fa-check-circle text-emerald-400"></i> <span id="toastText">Action completed</span>
+  </div>
+</div>
+
+<script>
+  // ============= CONFIGURATION =============
+  const PAYSTACK_PUBLIC_KEY = 'pk_test_b8165f1f2069251a0d76c018123c03cdbb0fe705';
+  
+  // ============= VTPASS API CONFIGURATION =============
+  // 🔥 REPLACE WITH YOUR ACTUAL VTPASS CREDENTIALS 🔥
+  const VTPASS_API_KEY = 'YOUR_VTPASS_API_KEY_HERE'; // Get from https://vtpass.com/dashboard
+  const VTPASS_SECRET_KEY = 'YOUR_VTPASS_SECRET_KEY_HERE';
+  
+  // VTPass API URLs
+  const VTPASS_SANDBOX_URL = 'https://sandbox.vtpass.com/api/';
+  const VTPASS_LIVE_URL = 'https://vtpass.com/api/';
+  
+  // Environment state (start with sandbox for testing)
+  let isLiveMode = false;
+  
+  // Get current API URL based on mode
+  function getCurrentAPIUrl() {
+    return isLiveMode ? VTPASS_LIVE_URL : VTPASS_SANDBOX_URL;
+  }
+  
+  // Update UI based on environment
+  function updateEnvironmentUI() {
+    const envBadge = document.getElementById('envBadge');
+    const envMessage = document.getElementById('envMessage');
+    
+    if (isLiveMode) {
+      envBadge.innerHTML = '<i class="fas fa-rocket"></i> LIVE MODE';
+      envBadge.className = 'inline-flex items-center gap-1 text-xs bg-red-100 text-red-700 ml-2 px-2 py-1 rounded-full env-badge cursor-pointer';
+      envMessage.innerHTML = '<strong>LIVE MODE ACTIVE</strong> - Real transactions will be processed';
+      document.getElementById('toggleEnvBtn').innerHTML = '<i class="fas fa-flask mr-1"></i> Switch to Sandbox';
+    } else {
+      envBadge.innerHTML = '<i class="fas fa-flask"></i> SANDBOX MODE';
+      envBadge.className = 'inline-flex items-center gap-1 text-xs bg-yellow-100 text-yellow-700 ml-2 px-2 py-1 rounded-full env-badge cursor-pointer';
+      envMessage.innerHTML = '<strong>Testing in Sandbox mode</strong> - No real charges, use test credentials';
+      document.getElementById('toggleEnvBtn').innerHTML = '<i class="fas fa-globe mr-1"></i> Switch to Live';
+    }
+  }
+  
+  // Toggle between sandbox and live
+  function toggleEnvironment() {
+    isLiveMode = !isLiveMode;
+    updateEnvironmentUI();
+    showToast(`Switched to ${isLiveMode ? 'LIVE' : 'SANDBOX'} mode`, 'info');
+    console.log(`Environment switched to: ${isLiveMode ? 'LIVE' : 'SANDBOX'}`);
+    console.log(`API URL: ${getCurrentAPIUrl()}`);
+  }
+  
+  // Service ID mappings for VTPass
+  const SERVICE_IDS = {
+    // Airtime
+    'MTN Airtime': 'mtn-vtu',
+    'Glo Airtime': 'glo-vtu',
+    'Airtel Airtime': 'airtel-vtu',
+    '9mobile Airtime': 'etisalat-vtu',
+    // Data
+    'MTN Data 1GB': 'mtn-data-1gb',
+    'MTN Data 5GB': 'mtn-data-5gb',
+    // TV
+    'DStv Premium': 'dstv-premium',
+    'DStv Compact': 'dstv-compact',
+    'GOtv Max': 'gotv-max',
+    'Showmax': 'showmax-monthly',
+    // Electricity
+    'IKEDC - Ikeja Electric': 'ikedc-postpaid',
+    'Eko Electric': 'ekedc-postpaid',
+    'Abuja Disco': 'aedc-postpaid',
+    // Result Checkers
+    'WAEC Result Checker': 'waec-pin',
+    'NECO Result Slip': 'neco-pin',
+    'JAMB E-PIN': 'jamb-pin'
+  };
+  
+  // ============= SERVICE DATA =============
+  const services = [
+    // Airtime & Data
+    { id: 1, name: "MTN Airtime", category: "airtime", icon: "fas fa-phone-alt", amount: 100, type: "airtime", description: "Instant recharge - MTN Nigeria", provider: "MTN", requiresPhone: true, serviceId: "mtn-vtu" },
+    { id: 2, name: "Glo Airtime", category: "airtime", icon: "fas fa-phone-alt", amount: 100, type: "airtime", description: "Instant recharge - Glo Nigeria", provider: "Glo", requiresPhone: true, serviceId: "glo-vtu" },
+    { id: 3, name: "Airtel Airtime", category: "airtime", icon: "fas fa-phone-alt", amount: 100, type: "airtime", description: "Instant recharge - Airtel", provider: "Airtel", requiresPhone: true, serviceId: "airtel-vtu" },
+    { id: 4, name: "9mobile Airtime", category: "airtime", icon: "fas fa-phone-alt", amount: 100, type: "airtime", description: "9mobile recharge", provider: "9mobile", requiresPhone: true, serviceId: "etisalat-vtu" },
+    { id: 5, name: "MTN Data 1GB", category: "airtime", icon: "fas fa-wifi", amount: 300, type: "data", description: "1GB - 30 days", provider: "MTN", requiresPhone: true, serviceId: "mtn-data-1gb" },
+    { id: 6, name: "MTN Data 5GB", category: "airtime", icon: "fas fa-wifi", amount: 1200, type: "data", description: "5GB - 30 days", provider: "MTN", requiresPhone: true, serviceId: "mtn-data-5gb" },
+    
+    // TV Subscriptions
+    { id: 7, name: "DStv Premium", category: "tv", icon: "fas fa-tv", amount: 15500, type: "tv", description: "Premium bouquet", provider: "DStv", requiresIUC: true, serviceId: "dstv-premium" },
+    { id: 8, name: "DStv Compact", category: "tv", icon: "fas fa-tv", amount: 8500, type: "tv", description: "Compact bouquet", provider: "DStv", requiresIUC: true, serviceId: "dstv-compact" },
+    { id: 9, name: "GOtv Max", category: "tv", icon: "fas fa-tv", amount: 7600, type: "tv", description: "Max bouquet", provider: "GOtv", requiresIUC: true, serviceId: "gotv-max" },
+    { id: 10, name: "Showmax", category: "tv", icon: "fas fa-film", amount: 2900, type: "tv", description: "Monthly streaming", provider: "Showmax", requiresEmail: true, serviceId: "showmax-monthly" },
+    
+    // Electricity
+    { id: 11, name: "IKEDC - Ikeja Electric", category: "electricity", icon: "fas fa-bolt", amount: 5000, type: "electricity", description: "Postpaid/Prepaid", provider: "IKEDC", requiresMeter: true, serviceId: "ikedc-postpaid" },
+    { id: 12, name: "Eko Electric", category: "electricity", icon: "fas fa-charging-station", amount: 5000, type: "electricity", description: "Eko Disco", provider: "EKEDC", requiresMeter: true, serviceId: "ekedc-postpaid" },
+    { id: 13, name: "Abuja Disco", category: "electricity", icon: "fas fa-lightbulb", amount: 5000, type: "electricity", description: "AEDC", provider: "AEDC", requiresMeter: true, serviceId: "aedc-postpaid" },
+    
+    // Result Checkers
+    { id: 14, name: "WAEC Result Checker", category: "scratch", icon: "fas fa-graduation-cap", amount: 1500, type: "result", description: "WAEC scratch card PIN", provider: "WAEC", requiresEmail: true, serviceId: "waec-pin" },
+    { id: 15, name: "NECO Result Slip", category: "scratch", icon: "fas fa-scroll", amount: 1200, type: "result", description: "NECO checking PIN", provider: "NECO", requiresEmail: true, serviceId: "neco-pin" },
+    { id: 16, name: "JAMB E-PIN", category: "scratch", icon: "fas fa-key", amount: 3500, type: "result", description: "JAMB registration PIN", provider: "JAMB", requiresEmail: true, serviceId: "jamb-pin" }
+  ];
+
+  let walletBalance = 0;
+  let transactions = [];
+  let currentCategory = "all";
+  let currentService = null;
+
+  // Helper functions
+  function updateWalletUI() {
+    document.getElementById('walletBalance').innerText = walletBalance.toFixed(2);
+  }
+
+  function showToast(message, type = "success") {
+    const toastEl = document.getElementById('toastMsg');
+    const toastSpan = document.getElementById('toastText');
+    toastSpan.innerText = message;
+    toastEl.classList.remove('opacity-0', 'pointer-events-none');
+    toastEl.classList.add('opacity-100');
+    setTimeout(() => {
+      toastEl.classList.add('opacity-0', 'pointer-events-none');
+      toastEl.classList.remove('opacity-100');
+    }, 3000);
+  }
+
+  function showLoading(show) {
+    const modal = document.getElementById('loadingModal');
+    if(show) modal.classList.remove('hidden');
+    else modal.classList.add('hidden');
+  }
+
+  function addTransaction(serviceName, amount, type, reference, details = {}) {
+    const transaction = {
+      id: reference || "TXN" + Math.floor(Math.random() * 90000 + 10000),
+      name: serviceName,
+      amount: amount,
+      status: "success",
+      date: new Date().toISOString(),
+      type: type,
+      provider: details.provider || '',
+      customerId: details.customerId || '',
+      mode: isLiveMode ? 'LIVE' : 'SANDBOX'
+    };
+    transactions.unshift(transaction);
+    if(transactions.length > 10) transactions.pop();
+    renderRecentTransactions();
+    localStorage.setItem('transactions', JSON.stringify(transactions));
+  }
+
+  function renderRecentTransactions() {
+    const container = document.getElementById('recentTransactions');
+    if(transactions.length === 0) {
+      container.innerHTML = '<div class="text-center text-slate-400 py-4 text-sm">No transactions yet</div>';
+      return;
+    }
+    container.innerHTML = transactions.slice(0,5).map(txn => `
+      <div class="flex justify-between items-center border-b border-slate-100 pb-2 sm:pb-3">
+        <div class="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
+          <div class="bg-slate-100 w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center flex-shrink-0">
+            <i class="fas ${txn.type === 'airtime' ? 'fa-phone-alt' : txn.type === 'data' ? 'fa-wifi' : txn.type === 'tv' ? 'fa-tv' : txn.type === 'electricity' ? 'fa-bolt' : 'fa-ticket-alt'} text-slate-600 text-xs sm:text-sm"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="font-medium text-slate-700 text-xs sm:text-sm truncate">${txn.name}</p>
+            <p class="text-xs text-slate-400 truncate">${new Date(txn.date).toLocaleDateString()} • ${txn.id.substring(0,8)}</p>
+            ${txn.customerId ? `<p class="text-xs text-slate-400 truncate">Ref: ${txn.customerId}</p>` : ''}
+          </div>
+        </div>
+        <div class="text-right ml-2">
+          <p class="font-semibold text-slate-800 text-sm sm:text-base">₦${txn.amount.toLocaleString()}</p>
+          <div class="flex gap-1 mt-1">
+            <span class="text-xs text-emerald-600 bg-emerald-50 px-1.5 sm:px-2 py-0.5 rounded-full">success</span>
+            ${txn.mode === 'LIVE' ? '<span class="text-xs text-red-600 bg-red-50 px-1.5 py-0.5 rounded-full">LIVE</span>' : '<span class="text-xs text-yellow-600 bg-yellow-50 px-1.5 py-0.5 rounded-full">TEST</span>'}
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // ============= VTPASS API INTEGRATIONS (LIVE + SANDBOX) =============
+  
+  // Generate unique request ID
+  function generateRequestId() {
+    return 'req_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+  }
+  
+  // VTPass API call function (works with both sandbox and live)
+  async function callVTPassAPI(serviceId, phone, amount, variation_code = null) {
+    const apiUrl = getCurrentAPIUrl();
+    const endpoint = `${apiUrl}pay`;
+    
+    const requestBody = {
+      serviceID: serviceId,
+      phone: phone,
+      amount: amount,
+      request_id: generateRequestId()
+    };
+    
+    if (variation_code) {
+      requestBody.variation_code = variation_code;
+    }
+    
+    console.log(`Calling VTPass API (${isLiveMode ? 'LIVE' : 'SANDBOX'}):`, endpoint);
+    console.log('Request body:', requestBody);
+    
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'api-key': VTPASS_API_KEY,
+        'secret-key': VTPASS_SECRET_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(requestBody)
+    });
+    
+    const data = await response.json();
+    console.log('VTPass Response:', data);
+    
+    return {
+      success: data.code === '000' || data.code === '012', // 012 means pending, still success
+      reference: data.transactionId || data.requestId,
+      pin: data.pin || data.content?.transactions?.[0]?.pin || null,
+      message: data.response_description || data.message,
+      fullResponse: data
+    };
+  }
+  
+  // Convert service name to service ID
+  function getServiceId(serviceName) {
+    const serviceMap = {
+      'MTN Airtime': 'mtn-vtu',
+      'Glo Airtime': 'glo-vtu',
+      'Airtel Airtime': 'airtel-vtu',
+      '9mobile Airtime': 'etisalat-vtu',
+      'MTN Data 1GB': 'mtn-data-1gb',
+      'MTN Data 5GB': 'mtn-data-5gb',
+      'DStv Premium': 'dstv-premium',
+      'DStv Compact': 'dstv-compact',
+      'GOtv Max': 'gotv-max',
+      'Showmax': 'showmax-monthly',
+      'IKEDC - Ikeja Electric': 'ikedc-postpaid',
+      'Eko Electric': 'ekedc-postpaid',
+      'Abuja Disco': 'aedc-postpaid',
+      'WAEC Result Checker': 'waec-pin',
+      'NECO Result Slip': 'neco-pin',
+      'JAMB E-PIN': 'jamb-pin'
+    };
+    return serviceMap[serviceName];
+  }
+  
+  // Purchase Airtime - Works with Sandbox & Live
+  async function purchaseAirtime(service, phoneNumber, amount) {
+    const serviceId = getServiceId(service.name);
+    if (!serviceId) throw new Error("Service ID not found");
+    
+    const result = await callVTPassAPI(serviceId, phoneNumber, amount);
+    
+    if (!result.success) {
+      throw new Error(result.message || "Airtime purchase failed");
+    }
+    
+    return result;
+  }
+  
+  // Purchase Data
+  async function purchaseData(service, phoneNumber, amount) {
+    const serviceId = getServiceId(service.name);
+    if (!serviceId) throw new Error("Service ID not found");
+    
+    const result = await callVTPassAPI(serviceId, phoneNumber, amount);
+    
+    if (!result.success) {
+      throw new Error(result.message || "Data purchase failed");
+    }
+    
+    return result;
+  }
+  
+  // Purchase TV Subscription
+  async function purchaseTV(service, smartCardNumber, amount) {
+    const serviceId = getServiceId(service.name);
+    if (!serviceId) throw new Error("Service ID not found");
+    
+    const result = await callVTPassAPI(serviceId, smartCardNumber, amount);
+    
+    if (!result.success) {
+      throw new Error(result.message || "TV subscription failed");
+    }
+    
+    return result;
+  }
+  
+  // Purchase Electricity
+  async function purchaseElectricity(service, meterNumber, amount, meterType) {
+    const serviceId = getServiceId(service.name);
+    if (!serviceId) throw new Error("Service ID not found");
+    
+    const result = await callVTPassAPI(serviceId, meterNumber, amount, meterType === 'prepaid' ? 'prepaid' : 'postpaid');
+    
+    if (!result.success) {
+      throw new Error(result.message || "Electricity payment failed");
+    }
+    
+    return result;
+  }
+  
+  // Purchase Result PIN
+  async function purchaseResultPin(service, email) {
+    const serviceId = getServiceId(service.name);
+    if (!serviceId) throw new Error("Service ID not found");
+    
+    const result = await callVTPassAPI(serviceId, email, service.amount);
+    
+    if (!result.success) {
+      throw new Error(result.message || "PIN purchase failed");
+    }
+    
+    return result;
+  }
+
+  // Dynamic form fields
+  function showDynamicFields(service) {
+    const container = document.getElementById('dynamicFields');
+    if (!container) return;
+    
+    let html = `
+      <div class="bg-slate-50 p-3 rounded-lg">
+        <label class="block text-xs font-medium text-slate-500 mb-1">Amount (₦)</label>
+        <input type="number" id="modalAmount" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-[#1e6f5c]" placeholder="Enter amount" value="${service.amount}">
+      </div>
+    `;
+    
+    if (service.requiresPhone) {
+      html += `
+        <div class="bg-slate-50 p-3 rounded-lg">
+          <label class="block text-xs font-medium text-slate-500 mb-1">Phone Number</label>
+          <input type="tel" id="customerPhone" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-[#1e6f5c]" placeholder="08012345678">
+          <p class="text-xs text-slate-400 mt-1">${isLiveMode ? 'Live number will be credited' : 'Test number for sandbox'}</p>
+        </div>
+      `;
+    }
+    
+    if (service.requiresIUC) {
+      html += `
+        <div class="bg-slate-50 p-3 rounded-lg">
+          <label class="block text-xs font-medium text-slate-500 mb-1">Smart Card Number (IUC)</label>
+          <input type="text" id="smartCardNumber" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-[#1e6f5c]" placeholder="Enter your IUC number">
+        </div>
+      `;
+    }
+    
+    if (service.requiresMeter) {
+      html += `
+        <div class="bg-slate-50 p-3 rounded-lg">
+          <label class="block text-xs font-medium text-slate-500 mb-1">Meter Number</label>
+          <input type="text" id="meterNumber" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-[#1e6f5c]" placeholder="Enter meter number">
+        </div>
+        <div class="bg-slate-50 p-3 rounded-lg">
+          <label class="block text-xs font-medium text-slate-500 mb-1">Meter Type</label>
+          <select id="meterType" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-[#1e6f5c]">
+            <option value="prepaid">Prepaid</option>
+            <option value="postpaid">Postpaid</option>
+          </select>
+        </div>
+      `;
+    }
+    
+    html += `
+      <div class="bg-slate-50 p-3 rounded-lg">
+        <label class="block text-xs font-medium text-slate-500 mb-1">Email (for receipt)</label>
+        <input type="email" id="modalEmail" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-[#1e6f5c]" placeholder="customer@example.com">
+      </div>
+    `;
+    
+    container.innerHTML = html;
+  }
+
+  function filterServices() {
+    if(currentCategory === "all") return services;
+    return services.filter(s => s.category === currentCategory);
+  }
+
+  function renderServices() {
+    const grid = document.getElementById('servicesGrid');
+    const filtered = filterServices();
+    
+    if(filtered.length === 0) {
+      grid.innerHTML = '<div class="col-span-full text-center py-8 sm:py-12 text-slate-400 text-sm">No services in this category</div>';
+      return;
+    }
+    
+    grid.innerHTML = filtered.map(service => {
+      let badgeColor = '';
+      let badgeText = '';
+      
+      switch(service.type) {
+        case 'airtime': badgeColor = 'bg-purple-100 text-purple-700'; badgeText = 'Airtime'; break;
+        case 'data': badgeColor = 'bg-blue-100 text-blue-700'; badgeText = 'Data'; break;
+        case 'tv': badgeColor = 'bg-red-100 text-red-700'; badgeText = 'TV'; break;
+        case 'electricity': badgeColor = 'bg-yellow-100 text-yellow-700'; badgeText = 'Electricity'; break;
+        case 'result': badgeColor = 'bg-green-100 text-green-700'; badgeText = 'Result PIN'; break;
+        default: badgeColor = 'bg-gray-100 text-gray-700'; badgeText = 'Service';
+      }
+      
+      return `
+        <div class="service-card bg-white rounded-xl shadow-sm border border-slate-100 p-4 sm:p-5">
+          <div class="flex justify-between items-start">
+            <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-teal-50 flex items-center justify-center text-xl sm:text-2xl text-[#1e6f5c]">
+              <i class="${service.icon}"></i>
+            </div>
+            <span class="text-[10px] font-semibold px-1.5 sm:px-2 py-1 rounded-full ${badgeColor}">${badgeText}</span>
+          </div>
+          <div class="mt-3 sm:mt-4">
+            <h3 class="font-bold text-base sm:text-lg text-slate-800">${service.name}</h3>
+            <p class="text-slate-500 text-xs mt-1">${service.description}</p>
+            <div class="flex justify-between items-center mt-3 sm:mt-4">
+              <span class="font-bold text-slate-800 text-sm sm:text-md">₦${service.amount.toLocaleString()}</span>
+              <button data-service-id="${service.id}" class="buy-now-btn bg-[#1e6f5c] hover:bg-[#155a49] text-white text-xs sm:text-sm font-medium px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg transition">
+                Buy Now
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+    
+    document.querySelectorAll('.buy-now-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const serviceId = parseInt(btn.getAttribute('data-service-id'));
+        const selectedService = services.find(s => s.id === serviceId);
+        if(selectedService) openPurchaseModal(selectedService);
+      });
+    });
+  }
+
+  function setupTabs() {
+    const tabs = document.querySelectorAll('.tab-btn');
+    tabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        const category = tab.getAttribute('data-category');
+        currentCategory = category;
+        
+        tabs.forEach(t => {
+          t.classList.remove('tab-active', 'tab-inactive');
+          t.classList.add('tab-inactive');
+        });
+        tab.classList.remove('tab-inactive');
+        tab.classList.add('tab-active');
+        
+        renderServices();
+      });
+    });
+  }
+
+  function openPurchaseModal(service) {
+    currentService = service;
+    document.getElementById('modalTitle').innerHTML = `<i class="${service.icon} mr-2 text-[#1e6f5c]"></i> ${service.name}`;
+    document.getElementById('modalDesc').innerHTML = service.description;
+    showDynamicFields(service);
+    document.getElementById('purchaseModal').classList.remove('hidden');
+  }
+
+  function closeModal() {
+    document.getElementById('purchaseModal').classList.add('hidden');
+    currentService = null;
+  }
+
+  // Main purchase handler with VTPass API
+  async function handlePurchase() {
+    if(!currentService) return;
+    
+    const amount = parseFloat(document.getElementById('modalAmount')?.value);
+    const email = document.getElementById('modalEmail')?.value.trim();
+    
+    if(isNaN(amount) || amount <= 0) {
+      showToast("Please enter valid amount", "error");
+      return;
+    }
+    if(!email) {
+      showToast("Email is required for receipt", "error");
+      return;
+    }
+    
+    // Warning for live mode
+    if (isLiveMode) {
+      const confirmed = confirm("⚠️ LIVE MODE ACTIVE!\n\nYou are about to make a REAL transaction that will deduct money from your wallet.\n\nDo you want to continue?");
+      if (!confirmed) return;
+    }
+    
+    showLoading(true);
+    closeModal();
+    
+    try {
+      let result;
+      let customerRef = '';
+      
+      // Check VTPass credentials
+      if (VTPASS_API_KEY === 'YOUR_VTPASS_API_KEY_HERE') {
+        throw new Error("Please configure your VTPass API credentials in the code.\n\nGet them from: https://vtpass.com/dashboard");
+      }
+      
+      // Route to appropriate API based on service type
+      switch(currentService.type) {
+        case 'airtime':
+          const phone = document.getElementById('customerPhone')?.value;
+          if(!phone) throw new Error("Phone number required");
+          if(phone.length < 10) throw new Error("Valid phone number required");
+          result = await purchaseAirtime(currentService, phone, amount);
+          customerRef = phone;
+          break;
+          
+        case 'data':
+          const dataPhone = document.getElementById('customerPhone')?.value;
+          if(!dataPhone) throw new Error("Phone number required");
+          result = await purchaseData(currentService, dataPhone, amount);
+          customerRef = dataPhone;
+          break;
+          
+        case 'tv':
+          const smartCard = document.getElementById('smartCardNumber')?.value;
+          if(!smartCard) throw new Error("Smart card number required");
+          result = await purchaseTV(currentService, smartCard, amount);
+          customerRef = smartCard;
+          break;
+          
+        case 'electricity':
+          const meterNum = document.getElementById('meterNumber')?.value;
+          const meterType = document.getElementById('meterType')?.value;
+          if(!meterNum) throw new Error("Meter number required");
+          result = await purchaseElectricity(currentService, meterNum, amount, meterType);
+          customerRef = meterNum;
+          break;
+          
+        case 'result':
+          result = await purchaseResultPin(currentService, email);
+          if(result.pin) {
+            showToast(`✅ Your ${currentService.provider} PIN: ${result.pin} - Also sent to ${email}`, "success");
+          }
+          customerRef = email;
+          break;
+          
+        default:
+          throw new Error("Service type not supported");
+      }
+      
+      if(result.success) {
+        addTransaction(currentService.name, amount, currentService.type, result.reference, {
+          provider: currentService.provider,
+          customerId: customerRef
+        });
+        
+        // Update wallet balance
+        let currentBalance = parseFloat(localStorage.getItem('walletBalance') || '0');
+        if(currentBalance >= amount) {
+          currentBalance -= amount;
+          localStorage.setItem('walletBalance', currentBalance);
+          walletBalance = currentBalance;
+          updateWalletUI();
+        }
+        
+        const modeText = isLiveMode ? 'LIVE' : 'TEST';
+        showToast(`✅ [${modeText}] ${currentService.name} successful! Ref: ${result.reference.substring(0,12)}`, "success");
+      }
+    } catch (error) {
+      console.error('Purchase error:', error);
+      showToast(error.message || "Transaction failed. Please try again.", "error");
+    } finally {
+      showLoading(false);
+    }
+  }
+
+  // Wallet funding with Paystack
+  function setupWalletFunding() {
+    const fundBtn = document.getElementById('fundWalletBtn');
+    if(fundBtn) {
+      fundBtn.addEventListener('click', () => {
+        const email = prompt("Enter your email to fund wallet:", "customer@example.com");
+        if(email && email.includes('@')) {
+          const amount = 5000;
+          showLoading(true);
+          const handler = PaystackPop.setup({
+            key: PAYSTACK_PUBLIC_KEY,
+            email: email,
+            amount: amount * 100,
+            currency: 'NGN',
+            callback: function(response) {
+              showLoading(false);
+              walletBalance += 5000;
+              localStorage.setItem('walletBalance', walletBalance);
+              updateWalletUI();
+              showToast(`Wallet funded with ₦5,000! Reference: ${response.reference}`, "success");
+              addTransaction("Wallet Funding", 5000, "fund", response.reference, {});
+            },
+            onClose: function() {
+              showLoading(false);
+              showToast("Funding cancelled", "info");
+            }
+          });
+          handler.openIframe();
+        } else if(email) {
+          showToast("Please enter a valid email", "error");
+        }
+      });
+    }
+  }
+
+  // Initialize
+  function init() {
+    // Load saved wallet balance
+    const savedBalance = localStorage.getItem('walletBalance');
+    if(savedBalance) walletBalance = parseFloat(savedBalance);
+    updateWalletUI();
+    
+    // Load saved transactions
+    const savedTransactions = localStorage.getItem('transactions');
+    if(savedTransactions) transactions = JSON.parse(savedTransactions);
+    renderRecentTransactions();
+    
+    renderServices();
+    setupTabs();
+    setupWalletFunding();
+    updateEnvironmentUI();
+    
+    // Environment toggle button
+    document.getElementById('toggleEnvBtn')?.addEventListener('click', toggleEnvironment);
+    
+    document.getElementById('closeModalBtn')?.addEventListener('click', closeModal);
+    document.getElementById('cancelModalBtn')?.addEventListener('click', closeModal);
+    document.getElementById('confirmPurchaseBtn')?.addEventListener('click', handlePurchase);
+    document.getElementById('purchaseModal')?.addEventListener('click', (e) => {
+      if(e.target === document.getElementById('purchaseModal')) closeModal();
+    });
+    
+    console.log(`
+    ╔══════════════════════════════════════════════════════════╗
+    ║   ✅ VTPass INTEGRATION ACTIVE                           ║
+    ╠══════════════════════════════════════════════════════════╣
+    ║   🔥 Environment: ${isLiveMode ? 'LIVE' : 'SANDBOX'}                          ║
+    ║   📡 API URL: ${getCurrentAPIUrl()}                       ║
+    ║                                                        ║
+    ║   🔧 To switch environments:                            ║
+    ║   Click the "Switch to Live/Sandbox" button            ║
+    ║                                                        ║
+    ║   📝 To go LIVE:                                        ║
+    ║   1. Replace YOUR_VTPASS_API_KEY and                   ║
+    ║      YOUR_VTPASS_SECRET_KEY with your actual keys      ║
+    ║   2. Click "Switch to Live" button                     ║
+    ║   3. Test with small amount first                      ║
+    ╚══════════════════════════════════════════════════════════╝
+    `);
+  }
+  
+  init();
+</script>
+</body>
+</html>
